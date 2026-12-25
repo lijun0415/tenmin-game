@@ -4,10 +4,12 @@ import { C, FONT } from './art';
 import type { Call, Tex } from './textures';
 
 const NUM = 'hit-num';
+let installed = false;
 export function installNumbers(scale: number) {
+  installed = true;
   BitmapFont.install({ name: NUM, chars: '0123456789+-×.,連拍', resolution: Math.min(4, scale), padding: 10, style: { fontFamily: FONT, fontSize: 60, fill: '#ffffff', stroke: { color: C.ink, width: 11, join: 'round' } } });
 }
-export const uninstallNumbers = () => BitmapFont.uninstall(NUM);
+export const uninstallNumbers = () => { if (installed) BitmapFont.uninstall(NUM); installed = false; };
 const number = (size: number) => { const b = new BitmapText({ text: '0', style: { fontFamily: NUM, fontSize: size } }); b.anchor.set(0.5); b.visible = false; return b; };
 
 /** 揮擊：落點先到、慢慢收回 */

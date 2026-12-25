@@ -30,9 +30,12 @@ async function mount(el: HTMLElement, ctx: GameContext): Promise<GameInstance> {
     },
   };
   stage = await createStage(box, { background: '#F6BE1B', label: '打小人遊戲畫面', minW: 390, minH: 700, onFrame: (dt) => scene?.frame(dt), onResize: () => scene?.layout() });
+  // 載入途中玩家可能已經離開：容器不在頁面上就收掉，不再產生貼圖
+  const left = () => { if (!box.isConnected) instance.destroy(); return dead; };
+  if (left()) return instance;
   const px = Math.min(box.clientWidth / 390, box.clientHeight / 700) * stage.resolution;
   tex = await loadTextures(px, SIZE, ctx.answer);
-  await Promise.resolve();
+  if (left()) return instance;
   installNumbers(px);
   scene = new Scene(stage, tex, new Sfx(ctx.audio), ctx, hud, restore(ctx.load()) ?? newGame());
   scene.layout(); hud.score.textContent = scene.state.score.toLocaleString('en-US'); scene.frame(1e-4);
