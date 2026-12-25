@@ -1,0 +1,12 @@
+.hit { position: absolute; inset: 0; overflow: hidden; background: #f6be1b; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.hit canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+/* 底色刻意留一點點透明：完全不透明時 Chromium 的遮擋裁切會讓畫布底部少一截 */
+.hit-hud { position: absolute; inset: 0 0 auto; background: rgb(27 36 64 / .995); color: #fffdf6; pointer-events: none; padding-top: env(safe-area-inset-top, 0px); }
+.hit-hud div.row { max-width: 1120px; margin: 0 auto; height: 72px; padding: 0 16px 0 78px; display: flex; align-items: center; justify-content: space-between; }
+.hit-hud small { display: block; font: 700 13px/1.3 var(--body); color: #c7d3e6; }
+.hit-hud b { display: block; font: 400 36px/1.05 var(--title); font-variant-numeric: tabular-nums; transform-origin: 0 60%; }
+.hit-hud .time { text-align: right; }
+.hit-hud .time b { color: #f6be1b; transform-origin: 100% 60%; }
+.hit-hud .time.late b { color: #ff9d8c; }
+.hit-hud i { display: block; height: 8px; background: rgb(53 64 106 / .995); }
+.hit-hud i span { display: block; height: 100%; background: rgb(246 190 27 / .995); transform-origin: 0 0; }

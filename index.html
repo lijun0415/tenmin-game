@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>十分鐘遊戲中心</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="打開就能玩的小遊戲，每局十分鐘內結束，不用註冊或下載。" />
+    <meta name="theme-color" content="#D8311F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script>
+      try { var t = JSON.parse(localStorage.getItem('tenmin')).settings.theme; if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>需要開啟 JavaScript 才能玩。</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
