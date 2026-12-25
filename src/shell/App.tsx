@@ -58,7 +58,12 @@ export function App() {
     window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back);
   }, [home]);
   const push = () => { if (history.state !== 'in') history.pushState('in', ''); };
-  const leave = () => { if (history.state === 'in') history.back(); else home(); };
+  const leave = () => {
+    if (history.state !== 'in') { home(); return; }
+    history.back();
+    // 嵌在框架或 App 內時，返回不一定會觸發 popstate
+    const at = live.current.screen; setTimeout(() => { if (live.current.screen === at) { play.current?.pause(); home(); } }, 300);
+  };
 
   const open = (game: GameEntry, from: DOMRect | null) => { push(); setScreen({ name: 'detail', game, from }); };
   const start = (game: GameEntry, answer: string, state: unknown, withCurtain: boolean) => {

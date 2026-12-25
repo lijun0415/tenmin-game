@@ -1,3 +1,5 @@
+// 讓 Pixi 不必動態產生程式碼，網站可以套用嚴格的內容安全政策
+import 'pixi.js/unsafe-eval';
 import { Application, Container } from 'pixi.js';
 import { createAdapter } from './adapt';
 

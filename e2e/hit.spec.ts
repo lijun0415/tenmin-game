@@ -154,3 +154,18 @@ test('連續進出遊戲，節點與監聽器不累積', async ({ page }) => {
   // 每輪若殘留一個首頁約 750 個節點；垃圾回收時機不定，所以輪詢
   await expect.poll(count, { timeout: 5000 }).toBeLessThanOrEqual(base + 100);
 });
+
+test('嚴格的內容安全政策下、嵌在沙箱框架裡也能玩', async ({ page, baseURL, quiet }) => {
+  const at = baseURL!;
+  await page.route(at + '/**', async (r) => {
+    if (r.request().url().endsWith('/outer')) return r.fulfill({ contentType: 'text/html', body: '<style>*{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe sandbox="allow-scripts" src="/"></iframe>' });
+    const x = await r.fetch();
+    return r.fulfill({ response: x, headers: { ...x.headers(), 'access-control-allow-origin': '*', 'content-security-policy': `default-src 'none'; script-src 'unsafe-inline' ${at}; style-src 'unsafe-inline' ${at}; img-src data: ${at}; font-src ${at}; connect-src ${at}` } });
+  });
+  await page.goto('/outer'); const f = page.frameLocator('iframe');
+  await f.getByRole('button', { name: /^打小人/ }).click(); await f.getByRole('button', { name: '開始打' }).click();
+  await f.getByRole('button', { name: '暫停' }).click(); await f.getByRole('button', { name: '回首頁，保留進度' }).click();
+  await expect(f.getByText('打小人玩到一半')).toBeVisible(); await expect(f.locator('canvas')).toHaveCount(0);
+  // 跨來源框架不允許自動對焦，瀏覽器會提示，與遊戲無關
+  quiet.splice(0, quiet.length, ...quiet.filter((m) => !/autofocus/i.test(m)));
+});
