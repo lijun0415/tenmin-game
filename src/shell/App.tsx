@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Audio } from '../core/audio';
-import { openStore, type Settings } from '../core/storage';
+import { createPhotos } from '../core/photo';
+import { browserBackend, openStore, type Settings } from '../core/storage';
 import type { GameResult } from '../core/types';
 import { games, type GameEntry } from '../games/registry';
 import { Detail } from './Detail';
@@ -16,6 +17,7 @@ type Screen =
   | { name: 'play'; game: GameEntry; answer: string; state: unknown; run: number };
 
 const store = openStore();
+const photos = createPhotos(browserBackend());
 const audio = new Audio();
 let runs = 0;
 
@@ -87,11 +89,11 @@ export function App() {
           resume={saved && savedGame ? { game: savedGame, label: saved.label, go: () => start(savedGame, saved.answer, saved.state, false) } : null} />
       )}
       {screen.name === 'play' && (
-        <Play key={screen.run} ref={play} game={screen.game} answer={screen.answer} state={screen.state} audio={audio} store={store} reducedMotion={reducedMotion}
+        <Play key={screen.run} ref={play} game={screen.game} answer={screen.answer} state={screen.state} audio={audio} store={store} photo={screen.game.meta.photo ? photos.get(screen.game.meta.id) : null} reducedMotion={reducedMotion}
           covered={!!curtain || dialog === 'pause'} onReady={() => 0} onPause={pause} onFinish={finish} onHome={leave} />
       )}
       {detail && (
-        <Detail key={detail.game.meta.id} game={detail.game} from={detail.from} stats={store.stats(detail.game.meta.id)} leaving={screen.name === 'play'}
+        <Detail key={detail.game.meta.id} game={detail.game} from={detail.from} stats={store.stats(detail.game.meta.id)} photos={photos} leaving={screen.name === 'play'}
           onBack={leave} onStart={(answer) => start(detail.game, answer, null, true)} onGone={() => setCurtain(null)} />
       )}
       {outcome && screen.name === 'play' && (
@@ -117,7 +119,7 @@ export function App() {
           <button class="big" onClick={() => setDialog(null)} autofocus>關閉</button>
         </Dialog>
       )}
-      {dialog === 'settings' && <SettingsDialog settings={settings} change={change} onClose={() => setDialog(null)} onClear={() => { store.clearRecords(); refresh((n) => n + 1); }} />}
+      {dialog === 'settings' && <SettingsDialog settings={settings} change={change} onClose={() => setDialog(null)} onClear={() => { store.clearRecords(); for (const g of games) if (g.meta.photo) photos.set(g.meta.id, null); refresh((n) => n + 1); }} />}
     </>
   );
 }
@@ -131,7 +133,7 @@ function SettingsDialog({ settings, change, onClose, onClear }: { settings: Sett
         {(['auto', 'light', 'dark'] as const).map((t) => <label key={t}><input type="radio" name="theme" checked={settings.theme === t} onChange={() => change({ theme: t })} /><span>{{ auto: '跟隨系統', light: '淺色', dark: '深色' }[t]}</span></label>)}
       </fieldset>
       {step === 'idle' && <button class="big" onClick={() => setStep('ask')}>清除所有紀錄</button>}
-      {step === 'ask' && <div class="ask"><p>最佳成績和進行中的局都會刪除，無法復原。</p><button class="big red" onClick={() => { onClear(); setStep('done'); }}>確定清除</button><button class="big" onClick={() => setStep('idle')}>先不要</button></div>}
+      {step === 'ask' && <div class="ask"><p>最佳成績、進行中的局和你上傳的圖片都會刪除，無法復原。</p><button class="big red" onClick={() => { onClear(); setStep('done'); }}>確定清除</button><button class="big" onClick={() => setStep('idle')}>先不要</button></div>}
       {step === 'done' && <p role="status">紀錄已清除。</p>}
       <button class="big ink" onClick={onClose} autofocus>完成</button>
     </Dialog>

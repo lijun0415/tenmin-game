@@ -14,6 +14,8 @@ export interface GameMeta {
   startLabel: string;
   /** 開始前要玩家填的一小段文字（可省略） */
   ask?: { label: string; hint: string; suggestions: string[]; maxLength: number };
+  /** 角色可以換成玩家自己的圖片（可省略） */
+  photo?: { label: string; hint: string };
 }
 
 export interface GameResult {
@@ -28,6 +30,8 @@ export interface GameContext {
   /** 0 到 1，可指定種子以便重現 */
   random(): number;
   answer: string;
+  /** 玩家裁好的正方形圖片（data URL），沒有就是 null */
+  photo: string | null;
   reducedMotion: boolean;
   audio: AudioBus;
   /** 保存進行中的局；label 是給玩家看的進度說明。傳 null 清除 */

@@ -1,18 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Photos } from '../core/photo';
 import type { Stats } from '../core/storage';
 import type { GameEntry } from '../games/registry';
+import { Crop, readPicture, type Picture } from './Crop';
 import { fmt } from './format';
 import { TEETH } from './teeth';
 
-interface Props { game: GameEntry; from: DOMRect | null; stats: Stats; leaving: boolean; onBack(): void; onStart(answer: string): void; onGone(): void }
+interface Props { game: GameEntry; from: DOMRect | null; stats: Stats; photos: Photos; leaving: boolean; onBack(): void; onStart(answer: string): void; onGone(): void }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 點卡片後，紙牌從原位飛到中央並翻面；開始時再甩出畫面，露出底下已備妥的遊戲 */
-export function Detail({ game, from, stats, leaving, onBack, onStart, onGone }: Props) {
+export function Detail({ game, from, stats, photos, leaving, onBack, onStart, onGone }: Props) {
   const root = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), bg = useRef<HTMLDivElement>(null), ui = useRef<HTMLDivElement>(null);
   const m = game.meta;
   const [answer, setAnswer] = useState(m.ask ? m.ask.suggestions[0]! : '');
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState(m.photo ? photos.get(m.id) : null), [picture, setPicture] = useState<Picture | null>(null), [note, setNote] = useState('');
+  const pick = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]; input.value = ''; if (!file) return; setNote('');
+    try { setPicture(await readPicture(file)); } catch { setNote('這張圖讀不出來，換一張 JPG 或 PNG 試試。'); }
+  };
+  const wear = (data: string | null) => { const kept = photos.set(m.id, data); setPhoto(data); setPicture(null); setNote(data && !kept ? '這台裝置存不下圖片，關掉網頁後要重新上傳。' : ''); };
 
   useLayoutEffect(() => {
     const c = card.current!, to = c.getBoundingClientRect();
@@ -62,6 +70,11 @@ export function Detail({ game, from, stats, leaving, onBack, onStart, onGone }: 
           </div>
         </div></div>
         <div class="form" ref={ui}>
+          {m.photo && <div class="who">
+            <span class="thumb">{photo ? <img src={photo} alt="你上傳的圖片" /> : <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="21" r="2.600" /><circle cx="31" cy="21" r="2.600" /><path d="M16 31c5 4 11 3.500 16-1" /></svg>}</span>
+            <div><strong>{m.photo.label}</strong><p role="status">{note || (photo ? '' : m.photo.hint)}</p>{photo && <button type="button" class="undo" onClick={() => wear(null)}>用原本的</button>}</div>
+            <label class="pickfile"><input type="file" accept="image/*" onChange={(e) => void pick(e.currentTarget)} /><span>{photo ? '換一張' : '上傳圖片'}</span></label>
+          </div>}
           {m.ask && <>
             <label for="answer">{m.ask.label}</label>
             <div class="chips">{m.ask.suggestions.map((s) => <button key={s} type="button" aria-pressed={answer === s} onClick={() => setAnswer(s)}>{s}</button>)}</div>
@@ -71,6 +84,7 @@ export function Detail({ game, from, stats, leaving, onBack, onStart, onGone }: 
           <button class="big red start" disabled={busy} onClick={() => { setBusy(true); onStart(Array.from(answer.trim()).slice(0, m.ask?.maxLength ?? 0).join('')); }}>{busy ? '準備中' : m.startLabel}</button>
         </div>
       </div>
+      {picture && <Crop picture={picture} onDone={wear} onCancel={() => setPicture(null)} />}
     </div>
   );
 }

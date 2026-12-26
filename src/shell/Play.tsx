@@ -7,11 +7,11 @@ import type { GameEntry } from '../games/registry';
 
 export interface PlayHandle { pause(): void; resume(): void }
 interface Props {
-  game: GameEntry; answer: string; state: unknown; audio: Audio; store: Store; reducedMotion: boolean; covered: boolean;
+  game: GameEntry; answer: string; photo: string | null; state: unknown; audio: Audio; store: Store; reducedMotion: boolean; covered: boolean;
   onReady(): void; onPause(): void; onFinish(game: GameEntry, r: GameResult): void; onHome(): void;
 }
 
-export const Play = forwardRef<PlayHandle, Props>(function Play({ game, answer, state, audio, store, reducedMotion, covered, onPause, onFinish, onHome }, ref) {
+export const Play = forwardRef<PlayHandle, Props>(function Play({ game, answer, photo, state, audio, store, reducedMotion, covered, onPause, onFinish, onHome }, ref) {
   const box = useRef<HTMLDivElement>(null), inst = useRef<GameInstance | null>(null), paused = useRef(false);
   const [failed, setFailed] = useState(false), [ready, setReady] = useState(false), [attempt, setAttempt] = useState(0);
 
@@ -20,7 +20,7 @@ export const Play = forwardRef<PlayHandle, Props>(function Play({ game, answer, 
     (async () => {
       const mod = await game.load!(); if (dead) return;
       const g = await mod.default.mount(box.current!, {
-        random: Math.random, answer, reducedMotion, audio,
+        random: Math.random, answer, photo, reducedMotion, audio,
         load: () => state,
         save: (s, label) => { if (!dead) store.save(s === null ? null : { game: id, answer, label: label ?? '', state: s }); },
         finish: (r) => { if (!dead) onFinish(game, r); },

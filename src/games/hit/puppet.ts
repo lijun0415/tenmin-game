@@ -4,7 +4,7 @@ import { HEAD_Y, type Face } from './art';
 import type { Tex } from './textures';
 
 export type Pose = 'idle' | 'taunt' | 'hop' | 'dizzy' | 'scared' | 'flat';
-/** 紙偶在自己的畫布上的範圍；原點在兩腳之間的地面 */
+/** 布偶在自己的畫布上的範圍；原點在兩腳之間的地面 */
 const BOX = { x: -92, y: -226, w: 184, h: 240 };
 const NX = 10, NY = 13;
 const FEET = 82;
@@ -13,8 +13,8 @@ export const SIZE = 1.42;
 const sprite = (tex: Tex, name: string, x = 0, y = 0) => { const t = tex(name), s = new Sprite(t); s.anchor.copyFrom(t.defaultAnchor!); s.position.set(x, y); return s; };
 
 /**
- * 小人：六片硬紙用雙腳釘固定，關節各自是彈簧。
- * 先畫到一張貼圖，再貼上可變形的網格，挨打時紙面會凹陷並產生波紋。
+ * 小人：塞棉花的麻布偶，手腳與頭各自是彈簧。
+ * 先畫到一張貼圖，再貼上可變形的網格，挨打時布面會凹陷並產生波紋。
  */
 export class Puppet extends Container {
   pose: Pose = 'idle'; face: Face = 'smug';
@@ -27,7 +27,7 @@ export class Puppet extends Container {
   private jArm = [new Spring(0.5, 170, 9), new Spring(0.5, 170, 9)];
   private jLeg = [new Spring(0.06, 240, 13), new Spring(0.06, 240, 13)];
   private jHead = new Spring(0, 200, 8); private jTuft = new Spring(0, 150, 5); private bob = new Spring(0, 300, 14);
-  private tuft: Sprite; private faceSprite: Sprite; private marks: { s: Sprite; age: number }[] = []; private nextMark = 0;
+  private tuft: Sprite; private faceSprite: Sprite; private photo: Sprite | null = null; private marks: { s: Sprite; age: number }[] = []; private nextMark = 0;
   private wounds: { at: number; s: Sprite }[] = [];
   private rt: RenderTexture; private mesh: MeshPlane;
   private rest: Float32Array; private bend: Float32Array; private vel: Float32Array;
@@ -53,8 +53,8 @@ export class Puppet extends Container {
     lump.rotation = 0.35; lump2.rotation = -0.4; lump2.scale.set(0.8);
     this.faceSprite = sprite(tex, 'face:smug', 0, HEAD_Y);
     skull.addChild(this.tuft, lump, lump2, sprite(tex, 'head'), this.faceSprite, plaster);
+    if (tex.hasPhoto) { this.photo = sprite(tex, 'photo', 0, HEAD_Y); skull.addChildAt(this.photo, skull.getChildIndex(this.faceSprite)); this.faceSprite.visible = false; }
     for (let i = 0; i < 7; i++) { const s = sprite(tex, 'print'); s.scale.set(0.3); s.visible = false; this.marks.push({ s, age: 9 }); }
-    torso.addChild(sprite(tex, 'brad', -20, -23), sprite(tex, 'brad', 20, -23), sprite(tex, 'brad', -14, 34), sprite(tex, 'brad', 14, 34));
     torso.addChild(skull);
     this.wounds = [{ at: 22, s: lump }, { at: 55, s: plaster }, { at: 95, s: patch }, { at: 140, s: lump2 }, { at: 190, s: crease }];
 
@@ -71,7 +71,7 @@ export class Puppet extends Container {
   /** 依累計挨打次數顯示傷勢（讀檔時也用） */
   setDamage(hits: number) { for (const w of this.wounds) w.s.visible = hits >= w.at; }
 
-  /** x, y 為紙偶自身座標（腳底為原點）；dir 為 -1 或 1，表示被往哪邊拍 */
+  /** x, y 為布偶自身座標（腳底為原點）；dir 為 -1 或 1，表示被往哪邊拍 */
   hit(x: number, y: number, dir: number, force: number, face: Face, mark: boolean) {
     this.hurt = 0.34; this.hurtFace = face;
     this.squash.v -= 5.5 * force; this.lean.v += dir * 3.4 * force;
@@ -88,7 +88,7 @@ export class Puppet extends Container {
       const m = this.marks[this.nextMark]!; this.nextMark = (this.nextMark + 1) % this.marks.length;
       const onHead = y < -112, host = onHead ? this.skull : this.torso;
       const my = y + FEET + (onHead ? 31 : 0);
-      host.addChildAt(m.s, onHead ? 4 : 4);
+      host.addChildAt(m.s, Math.min(host.children.length, onHead ? 5 : 4));
       m.s.position.set(clamp(x, onHead ? -13 : -14, onHead ? 13 : 14), onHead ? clamp(my, -34, -12) : clamp(my, -12, 24));
       m.s.rotation = -dir * (0.5 + Math.random() * 0.5); m.s.visible = true; m.age = 0;
     }
