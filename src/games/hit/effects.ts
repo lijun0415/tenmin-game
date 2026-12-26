@@ -1,4 +1,4 @@
-import { BitmapFont, BitmapText, Container, Graphics, Sprite } from 'pixi.js';
+import { BitmapFont, BitmapText, Container, FillGradient, Graphics, Sprite } from 'pixi.js';
 import { backOut, clamp, easeIn, easeOut } from '../../engine/spring';
 import { C, FONT } from './art';
 import type { Call, Tex } from './textures';
@@ -7,27 +7,28 @@ const NUM = 'hit-num';
 let installed = false;
 export function installNumbers(scale: number) {
   installed = true;
-  BitmapFont.install({ name: NUM, chars: '0123456789+-×.,連拍', resolution: Math.min(4, scale), padding: 10, style: { fontFamily: FONT, fontSize: 60, fill: '#ffffff', stroke: { color: C.ink, width: 11, join: 'round' } } });
+  BitmapFont.install({ name: NUM, chars: '0123456789+-×.,連拍', resolution: Math.min(4, scale), padding: 10, style: { fontFamily: FONT, fontSize: 60, fill: new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0.1, color: '#ffffff' }, { offset: 0.52, color: '#f1e6d2' }, { offset: 0.56, color: '#cdbb9c' }, { offset: 0.95, color: '#fff6e4' }], textureSpace: 'local' }), stroke: { color: C.ink, width: 9, join: 'round' }, dropShadow: { color: '#000000', alpha: 0.5, blur: 5, distance: 4, angle: Math.PI / 2 } } });
 }
 export const uninstallNumbers = () => { if (installed) BitmapFont.uninstall(NUM); installed = false; };
 const number = (size: number) => { const b = new BitmapText({ text: '0', style: { fontFamily: NUM, fontSize: size } }); b.anchor.set(0.5); b.visible = false; return b; };
 
 /** 揮擊：落點先到、慢慢收回 */
 export class Slippers extends Container {
-  private pool: { s: Sprite; w: Sprite; t: number; x: number; y: number; side: number; hit: (() => void) | null; size: number }[] = []; private i = 0;
+  private pool: { s: Sprite; w: Sprite; d: Sprite; t: number; x: number; y: number; side: number; hit: (() => void) | null; size: number }[] = []; private i = 0;
   static readonly REACH = 0.042;
   constructor(tex: Tex, n = 5) {
     super();
     for (let k = 0; k < n; k++) {
-      const w = new Sprite(tex('swoosh')), s = new Sprite(tex('slipper'));
+      const w = new Sprite(tex('swoosh')), s = new Sprite(tex('slipper')), d = new Sprite(tex('slipper'));
+      d.anchor.copyFrom(tex('slipper').defaultAnchor!); d.pivot.set(0, -30); d.tint = 0; d.visible = false; w.blendMode = 'add';
       w.anchor.copyFrom(tex('swoosh').defaultAnchor!); s.anchor.copyFrom(tex('slipper').defaultAnchor!); s.pivot.set(0, -30);
-      s.visible = w.visible = false; this.addChild(w, s); this.pool.push({ s, w, t: 9, x: 0, y: 0, side: 1, hit: null, size: 1 });
+      s.visible = w.visible = false; this.addChild(d, w, s); this.pool.push({ s, w, d, t: 9, x: 0, y: 0, side: 1, hit: null, size: 1 });
     }
   }
   swing(x: number, y: number, side: number, size: number, hit: () => void) {
     const p = this.pool[this.i]!; this.i = (this.i + 1) % this.pool.length;
     p.hit?.(); Object.assign(p, { t: 0, x, y, side, size, hit });
-    this.addChild(p.w, p.s); p.s.visible = p.w.visible = true; this.pose(p);
+    this.addChild(p.d, p.w, p.s); p.s.visible = p.w.visible = p.d.visible = true; this.pose(p);
   }
   private pose(p: (typeof this.pool)[number]) {
     const { s, w, t, side, size } = p, R = Slippers.REACH, HOLD = 0.055, BACK = 0.2;
@@ -35,6 +36,8 @@ export class Slippers extends Container {
     if (t < R) { const k = 1 - easeIn(clamp(t / R)); away = 88 * k; turn = 1.25 * k; z = 1 + 0.3 * k; a = 0.6 + 0.4 * (1 - k); }
     else if (t > R + HOLD) { const k = easeOut(clamp((t - R - HOLD) / BACK)); away = 104 * k; turn = 0.85 * k; z = 1 + 0.16 * k; a = 1 - clamp((k - 0.45) / 0.55); }
     s.position.set(p.x + side * away, p.y + away * 0.34); s.rotation = side * (-0.82 + turn); s.scale.set(z * size); s.alpha = a;
+    // 影子隨高度散開，貼近時最實
+    p.d.position.set(s.x + 5 + away * 0.22, s.y + 8 + away * 0.42); p.d.rotation = s.rotation; p.d.scale.set(z * size * 1.03); p.d.alpha = a * 0.34 * (1 - away / 130);
     const f = clamp((t - R * 0.4) / 0.13);
     w.position.set(p.x + side * 26, p.y - 34); w.scale.set(-side * 0.8 * size, 0.8 * size); w.rotation = side * 0.35; w.alpha = f < 1 ? 0.75 * (1 - f) : 0;
   }
@@ -42,7 +45,7 @@ export class Slippers extends Container {
     for (const p of this.pool) {
       if (!p.s.visible) continue;
       p.t += dt; if (p.t >= Slippers.REACH && p.hit) { const h = p.hit; p.hit = null; h(); }
-      this.pose(p); if (p.t > 0.31) p.s.visible = p.w.visible = false;
+      this.pose(p); if (p.t > 0.31) p.s.visible = p.w.visible = p.d.visible = false;
     }
   }
 }
@@ -50,8 +53,12 @@ export class Slippers extends Container {
 /** 「啪！」等擬聲大字 */
 export class Bursts extends Container {
   private pool: { s: Sprite; t: number; life: number; size: number; rot: number; follow: boolean }[] = []; private i = 0;
+  /** 畫面的一半寬；字整個留在畫面內 */
+  half = 195;
   constructor(private tex: Tex) { super(); for (let k = 0; k < 6; k++) { const s = new Sprite(tex('crit')); s.visible = false; this.addChild(s); this.pool.push({ s, t: 0, life: 1, size: 1, rot: 0, follow: false }); } }
   show(name: string, x: number, y: number, size: number, life = 0.36, follow = false) {
+    // 新的擬聲字出現時，前一個立刻退場，不會疊在一起
+    if (follow) for (const o of this.pool) if (o.follow && o.s.visible) o.life = Math.min(o.life, o.t / 0.72 + 0.05);
     const p = this.pool[this.i]!; this.i = (this.i + 1) % this.pool.length; const t = this.tex(name);
     p.s.texture = t; p.s.anchor.copyFrom(t.defaultAnchor!); p.s.position.set(x, y); this.addChild(p.s);
     p.t = 0; p.life = life; p.follow = follow; p.size = size; p.rot = (Math.random() - 0.5) * 0.36; p.s.visible = true; p.s.scale.set(size * 0.5); p.s.alpha = 1;
@@ -62,7 +69,8 @@ export class Bursts extends Container {
       if (!p.s.visible) continue; p.t += dt; const k = p.t / p.life;
       if (k >= 1) { p.s.visible = false; continue; }
       if (p.follow) { p.s.x += dx; p.s.y += dy; }
-      p.s.scale.set(p.size * (k < 0.3 ? 0.5 + 0.5 * backOut(k / 0.3, 2.6) : 1 + (k - 0.3) * 0.07)); p.s.rotation = p.rot * (1 - k * 0.4); p.s.alpha = k > 0.72 ? (1 - k) / 0.28 : 1;
+      p.s.scale.set(p.size * (k < 0.3 ? 0.5 + 0.5 * backOut(k / 0.3, 2.6) : 1 + (k - 0.3) * 0.07)); p.s.rotation = p.rot * (1 - k * 0.4);
+      const room = Math.max(0, this.half - (p.s.texture.orig.width * p.size) / 2 - 4); p.s.x = Math.min(room, Math.max(-room, p.s.x)); p.s.alpha = k > 0.72 ? (1 - k) / 0.28 : 1;
     }
   }
 }
@@ -88,7 +96,7 @@ export class Popups extends Container {
 
 export class ComboMeter extends Container {
   private n = number(86); private word = number(34); private mult = number(34); private chip = new Graphics(); private pop = 0; private shown = 0;
-  constructor() { super(); this.word.text = '連拍'; this.addChild(this.chip, this.n, this.word, this.mult); this.chip.roundRect(-44, -17, 88, 34, 8).fill(C.ink); this.alpha = 0; for (const c of [this.n, this.word, this.mult]) c.visible = true; }
+  constructor() { super(); this.word.text = '連拍'; this.addChild(this.chip, this.n, this.word, this.mult); this.chip.roundRect(-42, -16, 84, 32, 16).fill({ color: C.char, alpha: 0.86 }).stroke({ color: C.gold, width: 1.5, alpha: 0.85 }); this.alpha = 0; for (const c of [this.n, this.word, this.mult]) c.visible = true; }
   show(combo: number, mult: number, fever: boolean) {
     this.n.text = String(combo); this.n.tint = fever ? 0xffe27a : combo >= 40 ? 0xff9d8c : combo >= 20 ? 0xffe27a : 0xffffff;
     this.mult.text = '×' + mult * (fever ? 2 : 1); this.mult.tint = 0xffe27a;
@@ -105,7 +113,8 @@ export class ComboMeter extends Container {
 export class Banner extends Container {
   private band = new Graphics(); private s: Sprite; private t = 9; private life = 0; private wide = 400; private queue: [Call, number, boolean][] = [];
   constructor(private tex: Tex) { super(); this.s = new Sprite(tex('call:go')); this.addChild(this.band, this.s); this.visible = false; }
-  layout(w: number) { this.wide = w; this.band.clear().rect(-w, -56, w * 2, 112).fill({ color: C.ink, alpha: 0.94 }).rect(-w, -66, w * 2, 5).fill(C.yellow).rect(-w, 61, w * 2, 5).fill(C.yellow); this.band.rotation = -0.07; }
+  layout(w: number) { this.wide = w; const g = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: '#4a0c07' }, { offset: 0.18, color: '#8c150c' }, { offset: 0.8, color: '#6a0f08' }, { offset: 1, color: '#2e0704' }], textureSpace: 'local' });
+    this.band.clear().rect(-w, -52, w * 2, 122).fill({ color: 0, alpha: 0.28 }).rect(-w, -58, w * 2, 116).fill(g).rect(-w, -58, w * 2, 3).fill('#ffe3a0').rect(-w, -55, w * 2, 3).fill('#a8741f').rect(-w, 52, w * 2, 3).fill('#f2c25a').rect(-w, 55, w * 2, 3).fill('#7d5212'); this.band.rotation = -0.07; }
   show(call: Call, life: number, band: boolean, now = true) {
     if (!now && this.visible) { this.queue.push([call, life, band]); return; }
     const t = this.tex('call:' + call); this.s.texture = t; this.s.anchor.copyFrom(t.defaultAnchor!); this.t = 0; this.life = life; this.band.visible = band; this.visible = true; this.update(0);
@@ -121,16 +130,18 @@ export class Banner extends Container {
 
 export class Gauge extends Container {
   private bar = new Graphics(); private fill = new Graphics(); private shine = new Graphics(); private icon: Sprite; private x0 = 0; private shown = 0; private t = 0;
-  constructor(tex: Tex) { super(); this.icon = new Sprite(tex('flameIcon')); this.icon.anchor.copyFrom(tex('flameIcon').defaultAnchor!); this.addChild(this.bar, this.fill, this.shine, this.icon); }
+  constructor(tex: Tex) { super(); this.icon = new Sprite(tex('flame2')); this.icon.anchor.set(0.5, 0.72); this.addChild(this.bar, this.fill, this.shine, this.icon); }
   layout(w: number) {
     this.x0 = -w / 2 + 12; const r = 11;
-    this.bar.clear().roundRect(-w / 2 - 2, -13, w + 4, 30, 15).fill({ color: 0x5c1108 }).roundRect(-w / 2, -r, w, r * 2, r).fill(0x8e1d12).stroke({ color: C.ink, width: 3.4 });
-    this.fill.clear().roundRect(0, -7.5, w - 16, 15, 7.5).fill(0xffffff); this.shine.clear().roundRect(4, -5, w - 26, 3.6, 1.8).fill({ color: 0xffffff, alpha: 0.6 });
+    const lin = (...c: string[]) => new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: c.map((color, i) => ({ offset: i / (c.length - 1), color })), textureSpace: 'local' });
+    // 銅框、凹槽、餘燼
+    this.bar.clear().roundRect(-w / 2 - 6, -13, w + 12, 36, 18).fill({ color: 0, alpha: 0.35 }).roundRect(-w / 2 - 5, -16, w + 10, 32, 16).fill(lin('#ffe2a0', '#b98228', '#6d4711', '#d9a445')).roundRect(-w / 2 - 1.5, -12.5, w + 3, 25, 12.5).fill('#3a2208').roundRect(-w / 2, -r, w, r * 2, r).fill(lin('#0c0403', '#2a0d08', '#3d150c'));
+    this.fill.clear().roundRect(0, -7.5, w - 16, 15, 7.5).fill(lin('#fff6da', '#ffffff', '#d8b48a', '#8f6a4c')); this.shine.clear().roundRect(4, -5, w - 26, 3.6, 1.8).fill({ color: 0xffffff, alpha: 0.6 });
     this.fill.x = this.shine.x = this.x0 - 4; this.icon.position.set(-w / 2 + 2, 0);
   }
   update(dt: number, value: number, hot: boolean) {
     this.t += dt; this.shown += (value - this.shown) * Math.min(1, dt * 14); const k = clamp(this.shown, 0.001);
     this.fill.scale.x = this.shine.scale.x = k; this.fill.visible = this.shine.visible = k > 0.03;
-    this.fill.tint = hot ? (Math.sin(this.t * 22) > 0 ? 0xffe27a : 0xffffff) : k > 0.75 ? 0xffa928 : C.yellow; this.icon.scale.set((hot ? 1.18 + Math.sin(this.t * 20) * 0.09 : 0.92 + k * 0.16));
+    this.fill.tint = hot ? (Math.sin(this.t * 22) > 0 ? 0xffd070 : 0xfff0c8) : k > 0.75 ? 0xff8a2a : 0xf0a03a; const z = hot ? 1.12 + Math.sin(this.t * 20) * 0.08 : 0.7 + k * 0.3 + Math.sin(this.t * 13) * 0.02; this.icon.scale.set(z * 1.1, z);
   }
 }

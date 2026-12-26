@@ -12,6 +12,7 @@
     "fonts": "node scripts/subset-font.mjs"
   },
   "dependencies": {
+    "@fontsource/lxgw-wenkai-tc": "^6.0.0",
     "@fontsource/wdxl-lubrifont-tc": "^5.3.2",
     "pixi.js": "^8.24.0",
     "preact": "^11.3.0"

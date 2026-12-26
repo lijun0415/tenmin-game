@@ -52,6 +52,12 @@ svg .t { font-family: var(--title); }
 .copy h2 { margin: 0; font: 400 46px/1 var(--title); } .copy p { margin: 0; } .how { font-weight: 700; font-size: 16px; text-wrap: balance; } .ctl { font-size: 14px; } .ctl span { display: block; }
 .copy dl { margin: 0; display: flex; gap: 26px; color: #1b2440; } .copy dd { margin: 0; font: 400 25px/1.1 var(--title); } .copy dt { font-size: 13px; } .copy dl div { display: flex; flex-direction: column; }
 .form label { font-weight: 700; } .form p { margin: 6px 0 14px; font-size: 14px; }
+.who { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 2px 12px; margin-bottom: 14px; } .who p { margin: 0; line-height: 1.35; } .who strong { display: block; font-size: 16px; }
+.thumb { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; background: #dcc59b; border: 2.5px solid #1b2440; } .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; } .thumb svg { display: block; fill: #1b2440; stroke: #1b2440; stroke-width: 0; } .thumb path { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.pickfile { cursor: pointer; } .pickfile input { position: absolute; opacity: 0; width: 1px; height: 1px; } .pickfile span { display: grid; place-items: center; min-height: 46px; padding: 0 14px; border-radius: 8px; background: #1b2440; color: #fffdf6; font-size: 15px; white-space: nowrap; } .pickfile input:focus-visible + span { outline: 3px solid #1b2440; outline-offset: 3px; }
+.undo { display: block; min-height: 44px; margin: -6px 0 -10px; text-align: left; font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.crop { display: block; width: min(100%, 280px, 44dvh); aspect-ratio: 1; margin: 0 auto; border-radius: 12px; background: #2a1a10; touch-action: none; cursor: grab; } .crop:active { cursor: grabbing; }
+.zoom { display: flex; align-items: center; gap: 14px; min-height: 44px; font-weight: 700; } .zoom input { flex: 1; height: 44px; accent-color: var(--red); }
 .chips { display: flex; gap: 8px; margin: 8px 0; } .chips button { flex: 1; min-height: 44px; border: 2px solid #1b2440; border-radius: 8px; background: transparent; font-weight: 700; font-size: 15px; white-space: nowrap; } .chips button[aria-pressed='true'] { background: #1b2440; color: #fffdf6; }
 #answer { width: 100%; min-height: 50px; padding: 0 14px; border: 2.5px solid #1b2440; border-radius: 8px; background: #fffdf6; color: #1b2440; font-weight: 700; font-size: 18px; } #answer::placeholder { color: #6a7086; }
 
@@ -84,3 +90,6 @@ dialog[open] { animation: pop .22s cubic-bezier(.2, .8, .3, 1.3); } @keyframes p
 .sheet table { width: 100%; border-collapse: collapse; } .sheet th { text-align: left; font-size: 14px; } .sheet td { padding: 9px 0; border-top: 2px solid var(--track); font-weight: 700; } .sheet td b { font: 400 24px/1 var(--title); } .sheet :is(th, td):not(:first-child) { text-align: right; }
 @media (max-height: 700px) { .copy { gap: 6px; } .copy h2 { font-size: 38px; } .how { font-size: 15px; } .form p { margin-bottom: 10px; } .chips { margin: 6px 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
+/* 螢幕矮的時候「開始」固定在底部，不用捲動就能按 */
+.form .start { position: sticky; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 0 0 7px var(--field), 0 14px 0 7px var(--field); }
+@media (max-height: 760px) { .flip { width: min(100%, 44vh, 372px); } }

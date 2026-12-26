@@ -119,11 +119,47 @@ test('瀏覽器禁用儲存空間也能玩', async ({ page }) => {
 });
 
 for (const [word, headline] of [['', '小人被你打跑了'], ['😤😤', '「😤😤」被你打跑了'], ['龘靐', '「龘靐」被你打跑了'], ['超過四個字會截斷', '「超過四個」被你打跑了'], ['<b>x', '「<b>x」被你打跑了']] as const) {
-  test(`紙人上寫「${word || '空白'}」`, async ({ page }, info) => {
-    await begin(page, word); await playing(page); await page.screenshot({ path: info.outputPath('紙人.png') }); await fastForward(page);
+  test(`符紙上寫「${word || '空白'}」`, async ({ page }, info) => {
+    await begin(page, word); await playing(page); await page.screenshot({ path: info.outputPath('小人.png') }); await fastForward(page);
     await expect(page.locator('.result .top p')).toHaveText(headline);
   });
 }
+
+/** 上下兩色的測試圖：上半藍、下半綠 */
+const sample = (page: Page, w = 300, h = 500, type = 'image/png') => page.evaluate(([w, h, type]) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.fillStyle = '#2060ff'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#20c040'; g.fillRect(0, h / 2, w, h / 2); return c.toDataURL(type).split(',')[1]!;
+}, [w, h, type] as const).then((b) => Buffer.from(b, 'base64'));
+const upload = async (page: Page, buffer: Buffer, name = 'me.png', mimeType = 'image/png') => page.locator('.pickfile input').setInputFiles({ name, mimeType, buffer });
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('tenmin:photo:hit'));
+
+test('上傳圖片當小人的臉：裁切、開打、重開後還在，也能換回來', async ({ page }, info) => {
+  await page.goto('/'); const picture = await sample(page); await card(page).click(); await upload(page, picture);
+  const crop = page.getByRole('dialog', { name: '對準臉' }); await expect(crop).toBeVisible();
+  const cv = crop.getByRole('img'), box = (await cv.boundingBox())!; await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 100, box.y - 200, { steps: 5 }); await page.mouse.up();
+  await crop.getByRole('slider').fill('1.5'); await page.screenshot({ path: info.outputPath('裁切.png') }); await crop.getByRole('button', { name: '用這張' }).click();
+  await expect(page.getByAltText('你上傳的圖片')).toBeVisible(); expect((await stored(page))!.length).toBeLessThan(200_000);
+  // 往上拖到底：裁到的應該是下半的綠色
+  expect(await page.evaluate(async () => { const i = new Image(); i.src = localStorage.getItem('tenmin:photo:hit')!; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); const d = g.getImageData(180, 300, 1, 1).data; return [i.width, i.height, d[1]! > d[2]!]; })).toEqual([360, 360, true]);
+  await page.screenshot({ path: info.outputPath('換臉.png') }); await page.getByRole('button', { name: '開始打' }).click(); await playing(page); await expect(page.locator('.detail')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('換臉開打.png') }); expect(await page.evaluate(() => window.__hit.scene.tex.hasPhoto)).toBe(true);
+  await page.reload(); await page.goto('/'); await card(page).click(); await expect(page.getByAltText('你上傳的圖片')).toBeVisible();
+  await page.getByRole('button', { name: '用原本的' }).click(); await expect(page.getByAltText('你上傳的圖片')).toHaveCount(0); expect(await stored(page)).toBeNull();
+  await page.getByRole('button', { name: '開始打' }).click(); await playing(page); expect(await page.evaluate(() => window.__hit.scene.tex.hasPhoto)).toBe(false);
+});
+test('不是圖片的檔案會說明原因，不影響開打', async ({ page }) => {
+  await page.goto('/'); await card(page).click(); await upload(page, Buffer.from('hello'), 'a.jpg', 'image/jpeg');
+  await expect(page.getByText('這張圖讀不出來')).toBeVisible(); await expect(page.getByRole('dialog', { name: '對準臉' })).toHaveCount(0);
+  await page.getByRole('button', { name: '開始打' }).click(); await playing(page);
+});
+test('存下的圖片壞掉時改用原本的小人', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tenmin:photo:hit', 'data:image/jpeg;base64,AAAA')); await begin(page); await playing(page);
+  expect(await page.evaluate(() => window.__hit.scene.tex.hasPhoto)).toBe(false);
+});
+test('清除紀錄時，上傳的圖片也一起刪除', async ({ page }) => {
+  await page.goto('/'); const picture = await sample(page, 80, 60, 'image/jpeg'); await card(page).click(); await upload(page, picture, 'a.jpg', 'image/jpeg');
+  await page.getByRole('button', { name: '用這張' }).click(); await expect.poll(() => stored(page)).not.toBeNull(); await page.getByRole('button', { name: '全部遊戲' }).click();
+  await page.getByRole('button', { name: '設定' }).click(); await page.getByRole('button', { name: '清除所有紀錄' }).click(); await page.getByRole('button', { name: '確定清除' }).click(); expect(await stored(page)).toBeNull();
+});
 
 test('清除紀錄要再確認一次', async ({ page }) => {
   await begin(page); await playing(page); await fastForward(page);
@@ -138,7 +174,7 @@ test('減少動態效果時仍可完成一局', async ({ page }) => { await page
 test('遊戲畫面鋪滿到最底', async ({ page }) => {
   await begin(page); await playing(page); const size = page.viewportSize()!;
   const strip = await page.screenshot({ clip: { x: 0, y: size.height - 6, width: size.width, height: 6 } });
-  const dark = await page.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k]! < 90 || d[k + 1]! > 200) n++; return n / (d.length / 4); }, strip.toString('base64'));
+  const dark = await page.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k]! <= d[k + 1]! + 8) n++; return n / (d.length / 4); }, strip.toString('base64'));
   expect(dark).toBeLessThan(0.05);
 });
 

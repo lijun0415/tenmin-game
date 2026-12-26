@@ -60,3 +60,4 @@ function browserBackend(): Backend | null {
   try { return window.localStorage; } catch { return null; }
 }
 export const openStore = () => createStore(browserBackend());
+export { browserBackend };
